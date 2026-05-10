@@ -7,20 +7,20 @@ const { connectDatabase } = require("../config/database");
 const User = require("../models/User");
 
 const FULL_NAMES = [
-  "Amina Diallo",
-  "Moussa Traore",
-  "Fatou Ndiaye",
-  "Abdoulaye Bah",
-  "Mariama Sow",
-  "Ibrahim Ouedraogo",
-  "Khadija Cisse",
-  "Oumar Konate",
-  "Aissatou Camara",
-  "Boubacar Keita",
-  "Awa Fall",
-  "Seydou Sanogo",
-  "Nene Diop",
-  "Hamidou Toure",
+  "CHIBOU LA CHIKA",
+  "AG-AIR",
+  "RB LA TERREUR",
+  "STARCHIP",
+  "MINISTA",
+  "ALI",
+  "ABDOUL KADER",
+  "OUSSMAN",
+  "MAJID",
+  "MOURTI",
+  "LATIF",
+  "SIDIQ",
+  "IDRISS",
+  "ALMOUSTAFA",
 ];
 
 function slugify(value) {
@@ -62,11 +62,10 @@ function generateStrongPassword(length = 18) {
   return picks.join("");
 }
 
-async function buildUniqueEmail(fullName, usedEmails) {
-  const base = slugify(fullName);
-  let email = `${base}.${randomSegment(2)}@sahelconnect.app`;
+async function buildUniqueEmail(_fullName, usedEmails) {
+  let email = `sahelconnect${randomSegment(4)}@sahelconnect.app`;
   while (usedEmails.has(email)) {
-    email = `${base}.${randomSegment(2)}@sahelconnect.app`;
+    email = `sahelconnect${randomSegment(4)}@sahelconnect.app`;
   }
   usedEmails.add(email);
   return email;

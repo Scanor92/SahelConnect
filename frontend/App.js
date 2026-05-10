@@ -190,6 +190,21 @@ function monthLabel(date) {
   return date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 }
 
+function splitFullName(fullName) {
+  const value = String(fullName || "").trim();
+  if (!value) {
+    return { firstName: "", lastName: "" };
+  }
+  const parts = value.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return { firstName: parts[0], lastName: "" };
+  }
+  return {
+    firstName: parts[0],
+    lastName: parts.slice(1).join(" "),
+  };
+}
+
 function moduleConfig(moduleKey) {
   if (moduleKey === "purchases") {
     return {
@@ -218,6 +233,10 @@ function MainApp() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+  const [profileModalVisible, setProfileModalVisible] = useState(false);
+  const [profileFirstName, setProfileFirstName] = useState("");
+  const [profileLastName, setProfileLastName] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const [tab, setTab] = useState("home");
   const [activeModule, setActiveModule] = useState("sales");
@@ -377,6 +396,40 @@ function MainApp() {
       Alert.alert("Connexion echouee", error.message || "Identifiants invalides.");
     } finally {
       setLoggingIn(false);
+    }
+  }
+
+  function openProfileEditor() {
+    const split = splitFullName(currentUser?.fullName || "");
+    setProfileFirstName(split.firstName);
+    setProfileLastName(split.lastName);
+    setProfileModalVisible(true);
+  }
+
+  async function handleSaveProfile() {
+    const firstName = profileFirstName.trim();
+    const lastName = profileLastName.trim();
+
+    if (!firstName || !lastName) {
+      Alert.alert("Erreur", "Nom et prenom sont obligatoires.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const data = await requestJson("/api/auth/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName, lastName }),
+      });
+      setAuthToken(data.token || authToken);
+      setCurrentUser(data.user || currentUser);
+      setProfileModalVisible(false);
+      Alert.alert("Succes", "Profil mis a jour.");
+    } catch (error) {
+      Alert.alert("Erreur", error.message || "Impossible de mettre a jour le profil.");
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -813,9 +866,14 @@ function MainApp() {
       }
 
       const previewUri = `${baseDir}apercu-${activeModuleConfig.receiptName}-${id}-${Date.now()}.pdf`;
+      const timestamp = Date.now();
       const downloadResult = await withTimeout(
-        FileSystem.downloadAsync(`${API_BASE_URL}${getActiveApiBase()}/${id}/receipt`, previewUri, {
-          headers: { Authorization: `Bearer ${authToken}` },
+        FileSystem.downloadAsync(`${API_BASE_URL}${getActiveApiBase()}/${id}/receipt?v=${timestamp}`, previewUri, {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
+          },
         }),
         15000
       );
@@ -1587,7 +1645,7 @@ function MainApp() {
     ) : (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
-      <View style={styles.headerBlock}>
+        <View style={styles.headerBlock}>
         <Text style={styles.title}>Gestion Commerciale</Text>
         <Text style={styles.subtitle}>
           {currentUser ? `${currentUser.fullName} (${currentUser.role})` : "Application de suivi commercial."}
@@ -1609,6 +1667,9 @@ function MainApp() {
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Deconnexion</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={styles.profileButton} onPress={openProfileEditor}>
+          <Text style={styles.profileButtonText}>Modifier nom/prenom</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.contentWrap}>
@@ -1619,6 +1680,24 @@ function MainApp() {
         </ScrollView>
       </View>
       {renderCalendarModal()}
+      <Modal transparent visible={profileModalVisible} animationType="fade" onRequestClose={() => setProfileModalVisible(false)}>
+        <View style={styles.calendarOverlay}>
+          <View style={styles.calendarCard}>
+            <Text style={styles.panelTitle}>Mon profil</Text>
+            <Text style={styles.panelSubtitle}>Mettez a jour votre nom et prenom.</Text>
+            <TextInput style={styles.input} placeholder="Nom" value={profileFirstName} onChangeText={setProfileFirstName} />
+            <TextInput style={styles.input} placeholder="Prenom" value={profileLastName} onChangeText={setProfileLastName} />
+            <View style={styles.inlineActions}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setProfileModalVisible(false)} disabled={savingProfile}>
+                <Text style={styles.cancelButtonText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveButton} onPress={handleSaveProfile} disabled={savingProfile}>
+                {savingProfile ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.saveButtonText}>Enregistrer</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <View style={styles.bottomNav}>
         <TouchableOpacity style={[styles.navItem, tab === "home" && styles.navItemActive]} onPress={() => setTab("home")}>
@@ -1771,6 +1850,21 @@ const styles = StyleSheet.create({
   },
   logoutButtonText: {
     color: "#334155",
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  profileButton: {
+    marginTop: 8,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "#0f766e",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "#f0fdfa",
+  },
+  profileButtonText: {
+    color: "#0f766e",
     fontWeight: "700",
     fontSize: 12,
   },
